@@ -12,6 +12,7 @@ import {
   Sprout,
   BarChart3,
   AlertCircle,
+  Heart,
   LogOut,
   Menu,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ const navItems = [
   { href: '/uploads', label: '업로드', icon: Upload },
   { href: '/deliveries', label: '배달', icon: Truck },
   { href: '/seeding', label: '어드민 업로드', icon: Sprout },
+  { href: '/compatibility', label: '궁합보기', icon: Heart },
   { href: '/analytics', label: '통계', icon: BarChart3 },
   { href: '/errors', label: '에러 로그', icon: AlertCircle },
 ];

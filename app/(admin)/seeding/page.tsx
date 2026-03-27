@@ -380,6 +380,8 @@ function BulkUploadSection({
     });
   };
 
+  const [uploadProgress, setUploadProgress] = useState('');
+
   const handleUpload = async () => {
     if (!selectedNyongId || files.length === 0) return;
 
@@ -391,32 +393,59 @@ function BulkUploadSection({
     setIsUploading(true);
     setResult(null);
 
+    const BATCH_SIZE = 3;
+    let totalUploaded = 0;
+    let currentStartDate = startDate;
+    let lastError = '';
+
     try {
-      const formData = new FormData();
-      formData.append('nyongId', String(selectedNyongId));
-      formData.append('ownerId', adminId);
-      formData.append('startDate', startDate);
-      files.forEach((f) => formData.append('files', f));
-      formData.append('tags', JSON.stringify(tags));
+      for (let i = 0; i < files.length; i += BATCH_SIZE) {
+        const batch = files.slice(i, i + BATCH_SIZE);
+        const batchTags = tags.slice(i, i + BATCH_SIZE);
+        setUploadProgress(`${i + 1}~${Math.min(i + batch.length, files.length)} / ${files.length}장 업로드 중...`);
 
-      const res = await fetch('/api/seeding/upload', { method: 'POST', body: formData });
-      const data = await res.json();
+        const formData = new FormData();
+        formData.append('nyongId', String(selectedNyongId));
+        formData.append('ownerId', adminId);
+        formData.append('startDate', currentStartDate);
+        batch.forEach((f) => formData.append('files', f));
+        formData.append('tags', JSON.stringify(batchTags));
 
-      if (res.ok && data.success) {
+        const res = await fetch('/api/seeding/upload', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          lastError = data.error || '업로드 실패';
+          break;
+        }
+
+        totalUploaded += data.uploaded;
+
+        // 다음 배치의 시작 날짜를 마지막 배정 날짜 + 1일로 설정
+        const lastResult = data.results?.filter((r: any) => r.date).pop();
+        if (lastResult?.date) {
+          const next = new Date(lastResult.date);
+          next.setDate(next.getDate() + 1);
+          currentStartDate = next.toISOString().split('T')[0];
+        }
+      }
+
+      if (lastError) {
+        setResult({ success: false, message: `${totalUploaded}장 업로드 후 오류: ${lastError}` });
+      } else {
         setResult({
           success: true,
-          message: `${data.uploaded}/${data.total}장 업로드 완료!`,
+          message: `${totalUploaded}/${files.length}장 업로드 완료!`,
         });
         setFiles([]);
         setFilePreviews([]);
         setTags([]);
-      } else {
-        setResult({ success: false, message: data.error || '업로드 실패' });
       }
     } catch {
-      setResult({ success: false, message: '업로드 실패' });
+      setResult({ success: false, message: totalUploaded > 0 ? `${totalUploaded}장 업로드 후 오류 발생` : '업로드 실패' });
     } finally {
       setIsUploading(false);
+      setUploadProgress('');
     }
   };
 
@@ -545,7 +574,7 @@ function BulkUploadSection({
           {isUploading ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              업로드 중...
+              {uploadProgress || '업로드 중...'}
             </>
           ) : (
             <>
